@@ -493,14 +493,23 @@ def confirm_notebook():
 
 # --- AI Chat API ---
 
-@app.route("/api/chat/send", methods=["POST"])
+@app.route("/api/v1/query", methods=["POST", "GET"])
 @token_required
-def api_chat_send():
-    data = request.json
-    msg = data.get("message")
-    conv_id = data.get("conversation_id") or str(uuid.uuid4())
-    bid = get_current_business_id()
-    return Response(stream_with_context(stream_agent_sse_lines(msg, conv_id, bid)), mimetype="text/event-stream")
+def api_v1_query():
+    input_query = request.args.get("input-query", "")
+    thread_id = request.args.get("thread-id", "")
+    business_id = get_current_business_id()
+    
+    if not input_query:
+        return jsonify({"is_error": True, "error": "input query is required"}), 400
+    if not thread_id:
+        return jsonify({"is_error": True, "error": "thread-id is required"}), 400
+        
+    # The generator expects (query, thread_id, business_id)
+    return Response(
+        stream_with_context(stream_agent_sse_lines(input_query, thread_id, business_id)), 
+        mimetype="text/event-stream"
+    )
 
 @app.route("/api/dashboard/financial-overview", methods=["GET", "OPTIONS"])
 @token_required
